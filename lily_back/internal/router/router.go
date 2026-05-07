@@ -30,6 +30,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	visitRepo := repository.NewVisitRepository(db)
 
 	articleService := service.NewArticleService(articleRepo, categoryRepo, tagRepo)
+	aiDraftService := service.NewAIDraftService(cfg, siteRepo, articleService)
 	siteService := service.NewSiteService(siteRepo, articleRepo, tagRepo, categoryRepo, commentRepo)
 	authService := service.NewAuthService(userRepo)
 	commentService := service.NewCommentService(commentRepo, articleRepo)
@@ -42,6 +43,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	commentHandler := handler.NewCommentHandler(commentService)
 	metaHandler := handler.NewMetaHandler(metaService)
 	adminArticleHandler := handler.NewAdminArticleHandler(articleService)
+	adminAIHandler := handler.NewAdminAIHandler(aiDraftService)
 	adminDashboardHandler := handler.NewAdminDashboardHandler(adminService)
 	adminCommentHandler := handler.NewAdminCommentHandler(commentService)
 	adminMetaHandler := handler.NewAdminMetaHandler(metaService, adminService)
@@ -75,6 +77,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		admin.GET("/dashboard", adminDashboardHandler.Overview)
 		admin.GET("/articles", adminArticleHandler.List)
 		admin.POST("/articles", adminArticleHandler.Create)
+		admin.POST("/articles/ai-draft", adminAIHandler.GenerateDraft)
 		admin.PUT("/articles/:id", adminArticleHandler.Update)
 		admin.DELETE("/articles/:id", adminArticleHandler.Delete)
 		admin.GET("/comments", adminCommentHandler.List)

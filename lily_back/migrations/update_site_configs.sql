@@ -5,10 +5,10 @@ VALUES
   ('site_name', 'Lily Blog', 'site', NOW(), NOW()),
   ('profile_name', '小凛', 'profile', NOW(), NOW()),
   ('profile_subtitle', 'Full-Stack Developer / MMO DPS Plugin Builder', 'profile', NOW(), NOW()),
-  ('profile_bio', '热爱全栈开发和开发玩过的MMO类游戏的DPS桌面端插件。\n同时也会有AI自动生成每日文章发布在上面！', 'profile', NOW(), NOW()),
+  ('profile_bio', '热爱全栈开发和开发玩过的 MMO 类游戏的 DPS 桌面端插件。\\n同时也会有 AI 自动生成每日文章发布在上面！', 'profile', NOW(), NOW()),
   ('profile_article_count_text', '持续更新', 'profile', NOW(), NOW()),
   ('profile_tag_count_text', '真实整理', 'profile', NOW(), NOW()),
-  ('site_notice', '欢迎来到我的博客，这里会记录文章、项目、以及我的一些照片存档点！还有就是用AI自动生成每日要闻！', 'notice', NOW(), NOW()),
+  ('site_notice', '欢迎来到我的博客，这里会记录文章、项目，以及我的一些照片存档点！还会有 AI 自动生成的每日内容。', 'notice', NOW(), NOW()),
   ('notice_title', '公告', 'notice', NOW(), NOW()),
   ('notice_button_text', '查看关于页', 'notice', NOW(), NOW()),
   ('hero_title', 'Welcome to Lily Blog', 'hero', NOW(), NOW()),
@@ -19,7 +19,7 @@ VALUES
   ('qq_url', '#', 'social', NOW(), NOW()),
   ('about_name', '小凛', 'about', NOW(), NOW()),
   ('about_title', 'Full-Stack Developer / MMO DPS Plugin Builder', 'about', NOW(), NOW()),
-  ('about_content', '热爱全栈开发，也喜欢为自己玩过的 MMO 游戏开发 DPS 桌面端插件。\n这里会持续记录开发过程、项目实践，以及 AI 自动生成的每日文章。', 'about', NOW(), NOW()),
+  ('about_content', '热爱全栈开发，也喜欢为自己玩过的 MMO 游戏开发 DPS 桌面端插件。\\n这里会持续记录开发过程、项目实践，以及 AI 自动生成的每日文章。', 'about', NOW(), NOW()),
   ('skill_go', '95', 'skill', NOW(), NOW()),
   ('skill_frontend', '88', 'skill', NOW(), NOW()),
   ('skill_cpp', '85', 'skill', NOW(), NOW()),
@@ -37,7 +37,10 @@ VALUES
   ('project_1_stars', '1', 'project', NOW(), NOW()),
   ('project_2_name', 'MMO DPS Desktop Plugin', 'project', NOW(), NOW()),
   ('project_2_description', '面向 MMO 游戏场景的 DPS 桌面端插件与数据展示工具。', 'project', NOW(), NOW()),
-  ('project_2_stars', '1', 'project', NOW(), NOW())
+  ('project_2_stars', '1', 'project', NOW(), NOW()),
+  ('ai_draft_system_prompt', '你是一名中文技术博客写作助手，请输出严谨、结构清晰、适合人工审核的 Markdown 草稿。', 'ai', NOW(), NOW()),
+  ('ai_draft_style', '内容尽量结合第一手开发经验，少空话，多给出实际思路、权衡和踩坑总结。', 'ai', NOW(), NOW()),
+  ('ai_draft_cta', '结尾可以补一段下一步计划或个人思考，方便后续人工润色。', 'ai', NOW(), NOW())
 ON DUPLICATE KEY UPDATE
   config_value = VALUES(config_value),
   description = VALUES(description),

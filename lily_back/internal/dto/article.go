@@ -112,3 +112,23 @@ type SaveArticleRequest struct {
 	AllowComment bool     `json:"allowComment"`
 	PublishedAt  string   `json:"publishedAt"`
 }
+
+type AIDraftGenerateRequest struct {
+	Topic        string   `json:"topic" binding:"required"`
+	CategoryID   uint64   `json:"categoryId" binding:"required"`
+	TagIDs       []uint64 `json:"tagIds"`
+	Keywords     []string `json:"keywords"`
+	Tone         string   `json:"tone"`
+	Audience     string   `json:"audience"`
+	Outline      []string `json:"outline"`
+	SummaryHint  string   `json:"summaryHint"`
+	CoverImage   string   `json:"coverImage"`
+	AllowComment *bool    `json:"allowComment"`
+}
+
+type AIDraftGenerateResponse struct {
+	Article       AdminArticleItem `json:"article"`
+	Provider      string           `json:"provider"`
+	Model         string           `json:"model"`
+	PromptPreview string           `json:"promptPreview"`
+}

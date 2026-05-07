@@ -89,6 +89,26 @@ type SaveArticleRequest = {
   publishedAt: string
 }
 
+type AIDraftGenerateRequest = {
+  topic: string
+  categoryId: number
+  tagIds: number[]
+  keywords: string[]
+  tone: string
+  audience: string
+  outline: string[]
+  summaryHint: string
+  coverImage: string
+  allowComment?: boolean
+}
+
+type AIDraftGenerateResponse = {
+  article: AdminArticleItem
+  provider: string
+  model: string
+  promptPreview: string
+}
+
 type DashboardResponse = {
   summary: {
     publishedArticleCount: number
@@ -221,12 +241,25 @@ export default function AdminApp() {
   const [categories, setCategories] = useState<CategoryItem[]>([])
   const [tags, setTags] = useState<TagItem[]>([])
   const [articleForm, setArticleForm] = useState<SaveArticleRequest & { id?: number }>(emptyArticleForm)
+  const [aiDraftForm, setAIDraftForm] = useState<AIDraftGenerateRequest>({
+    topic: '',
+    categoryId: 0,
+    tagIds: [],
+    keywords: [],
+    tone: '偏实战、偏总结',
+    audience: '有一定开发基础的读者',
+    outline: [],
+    summaryHint: '',
+    coverImage: '',
+    allowComment: true,
+  })
   const [categoryForm, setCategoryForm] = useState<Partial<CategoryItem>>({})
   const [tagForm, setTagForm] = useState<Partial<TagItem>>({})
   const [commentStatus, setCommentStatus] = useState('')
   const [articleKeyword, setArticleKeyword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [generatingDraft, setGeneratingDraft] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>('split')
   const [draftTypography, setDraftTypography] = useState<DraftTypography>({
     fontFamily: typographyOptions.families[0].value,
@@ -370,6 +403,51 @@ export default function AdminApp() {
       await Promise.all([loadArticles(safeToken, articleKeyword), loadDashboard(safeToken)])
     } catch (err) {
       setError(err instanceof Error ? err.message : '文章删除失败')
+    }
+  }
+
+  const applyArticleToEditor = (article: AdminArticleItem) => {
+    setArticleForm({
+      id: article.id,
+      title: article.title,
+      slug: article.slug,
+      summary: article.summary,
+      content: article.content,
+      coverImage: article.coverImage || '',
+      categoryId: article.categoryId,
+      tagIds: article.tags.map((item) => item.id),
+      status: article.status,
+      isSticky: article.isSticky,
+      allowComment: article.allowComment,
+      publishedAt: article.publishedAt,
+    })
+    window.requestAnimationFrame(() => {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      editorRef.current?.focus()
+    })
+  }
+
+  const generateAIDraft = async () => {
+    if (!safeToken) return
+    try {
+      setGeneratingDraft(true)
+      setError(null)
+      const payload: AIDraftGenerateRequest = {
+        ...aiDraftForm,
+        keywords: aiDraftForm.keywords.filter((item) => item.trim()),
+        outline: aiDraftForm.outline.filter((item) => item.trim()),
+      }
+      const data = await fetchApi<AIDraftGenerateResponse>('/api/admin/articles/ai-draft', {
+        method: 'POST',
+        headers: authHeaders(safeToken),
+        body: JSON.stringify(payload),
+      })
+      applyArticleToEditor(data.article)
+      await Promise.all([loadArticles(safeToken, articleKeyword), loadDashboard(safeToken)])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI 草稿生成失败')
+    } finally {
+      setGeneratingDraft(false)
     }
   }
 
@@ -636,6 +714,112 @@ export default function AdminApp() {
 
             {tab === 'articles' ? (
               <>
+                <Card title="AI 草稿生成" subtitle="输入主题和提示词后生成 Markdown 草稿，成功后会直接回填到下方编辑器。">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input
+                      className="rounded-2xl border border-slate-200 px-4 py-3"
+                      placeholder="主题，例如：Go 项目中如何接入 AI 草稿生成"
+                      value={aiDraftForm.topic}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, topic: e.target.value }))}
+                    />
+                    <select
+                      className="rounded-2xl border border-slate-200 px-4 py-3"
+                      value={aiDraftForm.categoryId}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, categoryId: Number(e.target.value) }))}
+                    >
+                      <option value={0}>选择分类</option>
+                      {categories.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      className="rounded-2xl border border-slate-200 px-4 py-3"
+                      placeholder="写作语气，例如：偏实战、偏总结"
+                      value={aiDraftForm.tone}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, tone: e.target.value }))}
+                    />
+                    <input
+                      className="rounded-2xl border border-slate-200 px-4 py-3"
+                      placeholder="目标读者，例如：有一定后端基础的开发者"
+                      value={aiDraftForm.audience}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, audience: e.target.value }))}
+                    />
+                    <input
+                      className="rounded-2xl border border-slate-200 px-4 py-3 md:col-span-2"
+                      placeholder="关键词，使用中文逗号分隔"
+                      value={aiDraftForm.keywords.join('，')}
+                      onChange={(e) =>
+                        setAIDraftForm((prev) => ({
+                          ...prev,
+                          keywords: e.target.value.split(/[，,]/).map((item) => item.trim()).filter(Boolean),
+                        }))
+                      }
+                    />
+                    <textarea
+                      className="rounded-2xl border border-slate-200 px-4 py-3 md:col-span-2 min-h-28 resize-none"
+                      placeholder="大纲，每行一个要点"
+                      value={aiDraftForm.outline.join('\n')}
+                      onChange={(e) =>
+                        setAIDraftForm((prev) => ({
+                          ...prev,
+                          outline: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean),
+                        }))
+                      }
+                    />
+                    <textarea
+                      className="rounded-2xl border border-slate-200 px-4 py-3 md:col-span-2 min-h-24 resize-none"
+                      placeholder="摘要提示，例如：强调这是一个半自动工作流"
+                      value={aiDraftForm.summaryHint}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, summaryHint: e.target.value }))}
+                    />
+                    <input
+                      className="rounded-2xl border border-slate-200 px-4 py-3 md:col-span-2"
+                      placeholder="封面图 URL（可选）"
+                      value={aiDraftForm.coverImage}
+                      onChange={(e) => setAIDraftForm((prev) => ({ ...prev, coverImage: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {tags.map((item) => {
+                      const active = aiDraftForm.tagIds.includes(item.id)
+                      return (
+                        <button
+                          key={item.id}
+                          className={`rounded-full px-3 py-1 text-sm transition-colors ${active ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}
+                          onClick={() =>
+                            setAIDraftForm((prev) => ({
+                              ...prev,
+                              tagIds: active ? prev.tagIds.filter((id) => id !== item.id) : [...prev.tagIds, item.id],
+                            }))
+                          }
+                        >
+                          #{item.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-sm text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(aiDraftForm.allowComment)}
+                        onChange={(e) => setAIDraftForm((prev) => ({ ...prev, allowComment: e.target.checked }))}
+                      />
+                      生成的草稿默认允许评论
+                    </label>
+                    <button
+                      className="rounded-2xl bg-slate-900 text-white px-5 py-3 font-bold disabled:opacity-60"
+                      onClick={() => void generateAIDraft()}
+                      disabled={generatingDraft || !aiDraftForm.topic.trim() || !aiDraftForm.categoryId}
+                    >
+                      {generatingDraft ? '生成中...' : '生成 AI 草稿'}
+                    </button>
+                  </div>
+                </Card>
                 <Card title="文章编辑器" subtitle="支持新增、编辑、置顶、评论开关与标签绑定。">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <input className="rounded-2xl border border-slate-200 px-4 py-3" placeholder="标题" value={articleForm.title} onChange={(e) => setArticleForm((prev) => ({ ...prev, title: e.target.value }))} />
@@ -859,22 +1043,7 @@ export default function AdminApp() {
                         <div className="flex gap-2">
                           <button
                             className="rounded-xl border border-slate-200 px-4 py-2 text-sm"
-                            onClick={() =>
-                              setArticleForm({
-                                id: article.id,
-                                title: article.title,
-                                slug: article.slug,
-                                summary: article.summary,
-                                content: article.content,
-                                coverImage: article.coverImage || '',
-                                categoryId: article.categoryId,
-                                tagIds: article.tags.map((item) => item.id),
-                                status: article.status,
-                                isSticky: article.isSticky,
-                                allowComment: article.allowComment,
-                                publishedAt: article.publishedAt,
-                              })
-                            }
+                            onClick={() => applyArticleToEditor(article)}
                           >
                             编辑
                           </button>
