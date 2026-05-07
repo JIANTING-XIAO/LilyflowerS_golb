@@ -207,27 +207,3 @@ npm run build
 3. 按需执行 `bootstrap_once.sql`
 4. 启动后端 `go run main.go`
 5. 启动前端 `npm run dev`
-
-## 敏感信息说明
-
-为了避免把本地敏感信息提交到远端仓库，项目已经通过 `.gitignore` 忽略了以下内容：
-
-- `lily_back/config/app.yaml`
-- 各类 `.env` 本地环境文件
-- `node_modules`
-- `dist`
-- IDE 配置目录等
-
-因此请不要把真实数据库账号、密码、私钥或本地调试配置写进可提交文件中。
-
-## 说明
-
-如果你准备把这个项目发布到 GitHub，建议优先提交以下文件：
-
-- `README.md`
-- `.gitignore`
-- `lily_back/.env.example`
-- `lily_back/config/app.example.yaml`
-- `lily_front/.env.example`
-
-这样别人拉取仓库后，可以按说明自行配置并启动项目。
