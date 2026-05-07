@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --color-accent-green: #2fb383;
+  --color-accent-light: #eaf7f2;
+}
+
+body {
+  background-color: #f0f4f3;
+  @apply text-gray-800;
+}
+
+.glass-nav {
+  @apply bg-white/40 backdrop-blur-md rounded-xl border border-white/20;
+}
+
+.hero-overlay {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.1), #f0f4f3);
+}
+
+.card {
+  @apply bg-white rounded-2xl shadow-sm transition-transform duration-200 hover:-translate-y-0.5;
+}
+
+.article-indicator {
+  @apply w-1 h-6 bg-accent-green rounded-full;
+}
+
+.markdown-body {
+  @apply max-w-full overflow-hidden break-words;
+}
+
+.markdown-body pre {
+  @apply bg-gray-900 text-gray-100 p-4 rounded-xl overflow-x-auto my-6 font-mono text-sm leading-relaxed;
+}
+
+.markdown-body code:not(pre code) {
+  @apply bg-accent-light text-accent-green px-1.5 py-0.5 rounded font-mono text-xs font-bold;
+}
+
+.markdown-body h2 {
+  @apply text-2xl font-bold mt-10 mb-4 text-gray-800 flex items-center gap-3;
+}
+
+.markdown-body h2::before {
+  content: "";
+  @apply w-1 h-6 bg-accent-green rounded-full inline-block;
+}
+
+.markdown-body h3 {
+  @apply text-xl font-bold mt-8 mb-3 text-gray-800;
+}
+
+.markdown-body p {
+  @apply mb-6;
+}
+
+.markdown-body blockquote {
+  @apply border-l-4 border-accent-green bg-accent-light/30 pl-6 py-4 my-8 rounded-r-2xl italic text-gray-600;
+}
+
+.markdown-body ul {
+  @apply list-disc pl-8 mb-6 space-y-2;
+}
+
+.markdown-body a {
+  @apply text-accent-green font-bold hover:underline;
+}
+
+.markdown-body hr {
+  @apply my-10 border-t border-dashed border-gray-200;
+}

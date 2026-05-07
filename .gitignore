@@ -1,0 +1,38 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local backend config with database credentials
+/lily_back/config/app.yaml
+/lily_back/config/*.local.yaml
+
+# Build outputs and caches
+.gocache/
+coverage/
+dist/
+build/
+node_modules/
+*.log
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Frontend tool caches
+.vite/
+.cache/
