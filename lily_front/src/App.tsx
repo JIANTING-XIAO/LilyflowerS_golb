@@ -46,25 +46,37 @@ type SocialLink = {
 type SiteProfile = {
   name: string;
   subtitle: string;
+  avatar?: string;
   bio: string;
   socials: SocialLink[];
+  stats: {
+    label: string;
+    value: string;
+  }[];
   notice: {
     title: string;
     content: string;
     button?: string;
   };
+  siteName?: string;
+  hero: {
+    title: string;
+    subtitle: string;
+    backgroundImage?: string;
+  };
 };
 
 type SiteStats = {
-  articleCount: string;
-  categoryCount: string;
-  tagCount: string;
-  commentCount: string;
+  articleCount: number;
+  categoryCount: number;
+  tagCount: number;
+  commentCount: number;
 };
 
 type AboutData = {
   name: string;
   title: string;
+  avatar?: string;
   bio: string;
   socials: SocialLink[];
   skills: { label: string; progress: number }[];
@@ -226,21 +238,19 @@ type SaveArticleRequest = {
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
 const HERO_BACKGROUND_URL = `${API_BASE}/img/backg.jpg`;
 const AVATAR_URL = `${API_BASE}/img/avator.png`;
-const HERO_TITLE = 'Welcome to XJT Blog';
-const HERO_SUBTITLE = '这里是 XJT 的个人博客，同时也是简历与项目记录的一部分。';
 
-const STATIC_SOCIALS: SocialLink[] = [
-  { name: 'Bilibili', url: 'https://space.bilibili.com/12345678', icon: 'tv' },
-  { name: 'GitHub', url: 'https://github.com/example', icon: 'github' },
+const DEFAULT_SOCIALS: SocialLink[] = [
+  { name: 'Bilibili', url: 'https://space.bilibili.com/352484670', icon: 'tv' },
+  { name: 'GitHub', url: 'https://github.com/JIANTING-XIAO/LilyflowerS_golb', icon: 'github' },
   { name: 'WeChat', url: '#', icon: 'message-circle' },
   { name: 'QQ', url: '#', icon: 'message-square' },
 ];
 
-const STATIC_SITE: SiteProfile = {
+const DEFAULT_SITE: SiteProfile = {
   name: '小凛',
   subtitle: 'Full-Stack Developer / Algorithm Enthusiast',
   bio: '热爱全栈开发和开发玩过的MMO类游戏的DPS桌面端插件。\n同时也会有AI自动生成每日文章发布在上面！',
-  socials: STATIC_SOCIALS,
+  socials: DEFAULT_SOCIALS,
   stats: [
     { label: '文章', value: '持续更新' },
     { label: '标签', value: '真实整理' },
@@ -250,20 +260,24 @@ const STATIC_SITE: SiteProfile = {
     content: '欢迎来到我的博客，这里会记录文章、项目、以及我的一些照片存档点！还有就是用AI自动生成每日要闻！',
     button: '关于我的简历！',
   },
+  hero: {
+    title: 'Welcome to XJT Blog',
+    subtitle: '这里是 XJT 的个人博客，同时也是简历与项目记录的一部分。',
+  },
 };
 
-const STATIC_STATS: SiteStats = {
-  articleCount: '持续更新',
-  categoryCount: '按文章分类',
-  tagCount: '真实标签',
-  commentCount: '已开放',
+const DEFAULT_STATS: SiteStats = {
+  articleCount: 0,
+  categoryCount: 0,
+  tagCount: 0,
+  commentCount: 0,
 };
 
-const STATIC_ABOUT: AboutData = {
+const DEFAULT_ABOUT: AboutData = {
   name: 'XJT',
   title: 'Full-Stack Developer / Algorithm Enthusiast',
   bio: '热爱算法、性能优化与优雅的代码设计，专注 Go、C++ 与现代前端技术，也会记录分布式系统和工程化相关实践。',
-  socials: STATIC_SOCIALS,
+  socials: DEFAULT_SOCIALS,
   skills: [
     { label: 'Golang / Gin / GORM', progress: 95 },
     { label: 'Modern React / TypeScript', progress: 88 },
@@ -358,9 +372,9 @@ const Navbar = ({
         <button className="flex items-center gap-1 hover:text-accent-green transition-colors" onClick={() => onViewChange('about')}>
           <Info size={14} /> 关于
         </button>
-        <a className="flex items-center gap-1 hover:text-accent-green transition-colors" href="/admin">
-          <LogIn size={14} /> 登录
-        </a>
+        <button className="flex items-center gap-1 hover:text-accent-green transition-colors" onClick={() => onViewChange('home')}>
+          <LogIn size={14} /> 塞点测试页面
+        </button>
 
         <div className="relative" onMouseEnter={() => setIsMyHovered(true)} onMouseLeave={() => setIsMyHovered(false)}>
           <button className="flex items-center gap-1 hover:text-accent-green transition-colors py-2">
@@ -417,16 +431,16 @@ const DropdownItem = ({ icon, label, href }: { icon: React.ReactNode; label: str
   </a>
 );
 
-const Hero = () => (
+const Hero = ({ hero }: { hero: SiteProfile['hero'] }) => (
   <header className="relative flex flex-col items-center h-[400px] overflow-hidden -mt-20">
-    <div className="absolute inset-0 bg-cover bg-center z-0" style={{ backgroundImage: `url('${HERO_BACKGROUND_URL}')` }} />
+    <div className="absolute inset-0 bg-cover bg-center z-0" style={{ backgroundImage: `url('${hero.backgroundImage || HERO_BACKGROUND_URL}')` }} />
     <div className="hero-overlay absolute inset-0 z-1" />
     <div className="mt-40 text-center z-10 px-4">
       <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-5xl md:text-7xl font-bold text-white drop-shadow-lg tracking-widest">
-        {HERO_TITLE}
+        {hero.title}
       </motion.h1>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="text-white mt-4 text-lg font-light tracking-wide drop-shadow-md">
-        {HERO_SUBTITLE}
+        {hero.subtitle}
       </motion.p>
     </div>
   </header>
@@ -435,7 +449,7 @@ const Hero = () => (
 const ProfileCard = ({ site }: { site: SiteProfile }) => (
   <div className="card p-6 flex flex-col items-center text-center">
     <div className="w-32 h-32 rounded-2xl overflow-hidden mb-4 border-4 border-white shadow-sm ring-1 ring-gray-100">
-      <img alt="Avatar" className="w-full h-full object-cover" referrerPolicy="no-referrer" src={AVATAR_URL} />
+      <img alt="Avatar" className="w-full h-full object-cover" referrerPolicy="no-referrer" src={site.avatar || AVATAR_URL} />
     </div>
     <h2 className="text-xl font-bold mb-1">{site.name}</h2>
     <div className="h-1 w-8 bg-accent-green mb-3 rounded-full"></div>
@@ -514,7 +528,7 @@ const ArticleCard = ({
   onCategoryClick: (categoryName: string) => void;
   onTagClick: (tagName: string) => void;
 }) => (
-  <motion.article initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="card p-6 flex flex-col md:flex-row justify-between gap-6 group">
+  <motion.article initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="card p-6 group">
     <div className="flex-1 cursor-pointer" onClick={onClick}>
       <div className="flex items-center mb-3">
         {article.isSticky ? <Pin size={18} className="text-accent-green mr-2" /> : <div className="article-indicator mr-3" />}
@@ -535,19 +549,6 @@ const ArticleCard = ({
           </button>
         ))}
       </div>
-    </div>
-    <div className="w-full md:w-1/3 max-w-[200px] flex shrink-0 items-center justify-center">
-      {article.coverImage ? (
-        <div className="w-full h-32 md:h-full bg-gray-100 rounded-xl overflow-hidden flex items-center justify-center">
-          <img src={article.coverImage} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-        </div>
-      ) : article.author ? (
-        <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
-          {article.author.avatar ? <img alt={article.author.name} className="w-12 h-12 rounded-full border border-gray-100 mb-3" src={article.author.avatar} referrerPolicy="no-referrer" /> : null}
-          <p className="text-xs font-bold">{article.author.name}</p>
-          <p className="text-[10px] text-gray-400 mt-1">{article.author.bio}</p>
-        </div>
-      ) : null}
     </div>
   </motion.article>
 );
@@ -670,7 +671,7 @@ const SiteStatsCard = ({ stats }: { stats: SiteStats }) => (
   </div>
 );
 
-const StatItem = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
+const StatItem = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) => (
   <div className="flex justify-between items-center group">
     <span className="text-gray-500 flex items-center gap-2 group-hover:text-accent-green transition-colors">
       <span className="text-accent-green">{icon}</span>
@@ -731,12 +732,12 @@ const AboutView = ({ about }: { about: AboutData }) => (
   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-8 md:p-12 space-y-12">
     <section className="flex flex-col md:flex-row gap-8 items-start">
       <div className="relative">
-        <img src={AVATAR_URL} alt="Profile" className="w-32 h-32 rounded-2xl shadow-lg border-2 border-white object-cover" referrerPolicy="no-referrer" />
+        <img src={about.avatar || AVATAR_URL} alt="Profile" className="w-32 h-32 rounded-2xl shadow-lg border-2 border-white object-cover" referrerPolicy="no-referrer" />
       </div>
       <div className="flex-1">
         <h1 className="text-4xl font-bold text-gray-800 mb-2 tracking-tight">{about.name}</h1>
         <p className="text-accent-green font-bold mb-4 uppercase tracking-widest text-sm">{about.title}</p>
-        <p className="text-gray-500 leading-relaxed text-sm">{about.bio}</p>
+        <p className="text-gray-500 leading-relaxed text-sm whitespace-pre-line">{about.bio}</p>
         <div className="flex gap-4 mt-6">
           {about.socials.map((social) => (
             <SocialIconLink key={social.name} href={social.url}>
@@ -1032,6 +1033,9 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryItem | null>(null);
   const [selectedTag, setSelectedTag] = useState<TagItem | null>(null);
+  const [site, setSite] = useState<SiteProfile>(DEFAULT_SITE);
+  const [about, setAbout] = useState<AboutData>(DEFAULT_ABOUT);
+  const [stats, setStats] = useState<SiteStats>(DEFAULT_STATS);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
   const [articleList, setArticleList] = useState<ArticleListResponse | null>(null);
@@ -1070,11 +1074,17 @@ export default function App() {
     const bootstrap = async () => {
       try {
         setError(null);
-        const [categoryData, tagData, archiveData] = await Promise.all([
+        const [siteData, aboutData, statsData, categoryData, tagData, archiveData] = await Promise.all([
+          fetchApi<SiteProfile>('/api/site'),
+          fetchApi<AboutData>('/api/about'),
+          fetchApi<SiteStats>('/api/stats'),
           fetchApi<CategoryItem[]>('/api/categories'),
           fetchApi<TagItem[]>('/api/tags'),
           fetchApi<ArticleArchiveItem[]>('/api/articles/archive'),
         ]);
+        setSite(siteData);
+        setAbout(aboutData);
+        setStats(statsData);
         setCategories(categoryData);
         setTags(tagData);
         setArchiveList(archiveData);
@@ -1350,7 +1360,7 @@ export default function App() {
         <div className="pointer-events-auto w-full flex justify-center">
           <Navbar
             onViewChange={handleViewChange}
-            socials={STATIC_SOCIALS}
+            socials={site.socials}
             searchInput={searchInput}
             onSearchInputChange={setSearchInput}
             onSearchSubmit={handleSearchSubmit}
@@ -1358,7 +1368,7 @@ export default function App() {
         </div>
       </div>
 
-      {view === 'home' || view === 'category' || view === 'tag' || view === 'search' ? <Hero /> : null}
+      {view === 'home' || view === 'category' || view === 'tag' || view === 'search' ? <Hero hero={site.hero} /> : null}
 
       <main className={`max-w-7xl mx-auto px-4 relative z-20 pb-20 ${view === 'detail' || view === 'archive' || view === 'about' || view === 'admin' ? 'pt-12' : '-mt-10'}`}>
         {error ? <div className="mb-6 card p-4 text-sm text-red-500">{error}</div> : null}
@@ -1366,10 +1376,10 @@ export default function App() {
           {view !== 'admin' ? (
             <aside className="md:col-span-3 space-y-6">
               <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-                <ProfileCard site={STATIC_SITE} />
+                <ProfileCard site={site} />
               </motion.div>
               <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
-                <AnnouncementCard notice={STATIC_SITE.notice} />
+                <AnnouncementCard notice={site.notice} />
               </motion.div>
               <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
                 <CategoriesCard
@@ -1417,7 +1427,7 @@ export default function App() {
             ) : view === 'archive' ? (
               <ArchiveView articles={archiveList} onArticleClick={(id) => void navigateToDetail(id)} />
             ) : view === 'about' ? (
-              <AboutView about={STATIC_ABOUT} />
+              <AboutView about={about} />
             ) : view === 'admin' ? (
               <AdminPanel
                 token={adminToken}
@@ -1487,7 +1497,7 @@ export default function App() {
           {view === 'home' || view === 'category' || view === 'tag' || view === 'search' ? (
             <aside className="md:col-span-3 space-y-6">
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-                <SiteStatsCard stats={STATIC_STATS} />
+                <SiteStatsCard stats={stats} />
               </motion.div>
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
                 <CalendarCard currentDate={currentMonth} items={calendarItems} onMonthChange={setCurrentMonth} />
