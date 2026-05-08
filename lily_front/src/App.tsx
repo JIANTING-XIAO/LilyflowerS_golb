@@ -48,6 +48,10 @@ type SiteProfile = {
   subtitle: string;
   bio: string;
   socials: SocialLink[];
+  stats: {
+    label: string;
+    value: string;
+  }[];
   notice: {
     title: string;
     content: string;
@@ -459,7 +463,7 @@ const ArticleCard = ({
   onCategoryClick: (categoryName: string) => void;
   onTagClick: (tagName: string) => void;
 }) => (
-  <motion.article initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="card p-6 flex flex-col md:flex-row justify-between gap-6 group">
+  <motion.article initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="card p-6 group">
     <div className="flex-1 cursor-pointer" onClick={onClick}>
       <div className="flex items-center mb-3">
         {article.isSticky ? <Pin size={18} className="text-accent-green mr-2" /> : <div className="article-indicator mr-3" />}
@@ -480,19 +484,6 @@ const ArticleCard = ({
           </button>
         ))}
       </div>
-    </div>
-    <div className="w-full md:w-1/3 max-w-[200px] flex shrink-0 items-center justify-center">
-      {article.coverImage ? (
-        <div className="w-full h-32 md:h-full bg-gray-100 rounded-xl overflow-hidden flex items-center justify-center">
-          <img src={article.coverImage} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-        </div>
-      ) : article.author ? (
-        <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
-          {article.author.avatar ? <img alt={article.author.name} className="w-12 h-12 rounded-full border border-gray-100 mb-3" src={article.author.avatar} referrerPolicy="no-referrer" /> : null}
-          <p className="text-xs font-bold">{article.author.name}</p>
-          <p className="text-[10px] text-gray-400 mt-1">{article.author.bio}</p>
-        </div>
-      ) : null}
     </div>
   </motion.article>
 );

@@ -35,6 +35,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	commentService := service.NewCommentService(commentRepo, articleRepo)
 	metaService := service.NewMetaService(categoryRepo, tagRepo)
 	adminService := service.NewAdminService(articleRepo, commentRepo, categoryRepo, tagRepo, visitRepo)
+	aiService := service.NewAIService(cfg.AI)
 
 	articleHandler := handler.NewArticleHandler(articleService)
 	siteHandler := handler.NewSiteHandler(siteService)
@@ -45,6 +46,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	adminDashboardHandler := handler.NewAdminDashboardHandler(adminService)
 	adminCommentHandler := handler.NewAdminCommentHandler(commentService)
 	adminMetaHandler := handler.NewAdminMetaHandler(metaService, adminService)
+	adminAIHandler := handler.NewAdminAIHandler(aiService)
 
 	engine.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
@@ -87,6 +89,7 @@ func New(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		admin.POST("/tags", adminMetaHandler.CreateTag)
 		admin.PUT("/tags/:id", adminMetaHandler.UpdateTag)
 		admin.DELETE("/tags/:id", adminMetaHandler.DeleteTag)
+		admin.POST("/ai/articles/generate", adminAIHandler.GenerateArticle)
 	}
 
 	return engine

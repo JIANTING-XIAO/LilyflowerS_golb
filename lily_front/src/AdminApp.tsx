@@ -8,6 +8,7 @@ import {
   PencilLine,
   Plus,
   Search,
+  Sparkles,
   Tag,
   TrendingUp,
   Type,
@@ -89,6 +90,22 @@ type SaveArticleRequest = {
   publishedAt: string
 }
 
+type GenerateAIDraftRequest = {
+  topic: string
+  keywords: string[]
+  tone: string
+  category: string
+}
+
+type GenerateAIDraftResponse = {
+  title: string
+  slug: string
+  summary: string
+  content: string
+  suggestedCategory?: string
+  suggestedTags?: string[]
+}
+
 type DashboardResponse = {
   summary: {
     publishedArticleCount: number
@@ -151,6 +168,13 @@ const emptyArticleForm: SaveArticleRequest & { id?: number } = {
   isSticky: false,
   allowComment: true,
   publishedAt: '',
+}
+
+const emptyAIDraftForm = {
+  topic: '',
+  keywords: '',
+  tone: 'professional',
+  category: '',
 }
 
 const typographyOptions = {
@@ -225,6 +249,8 @@ export default function AdminApp() {
   const [tagForm, setTagForm] = useState<Partial<TagItem>>({})
   const [commentStatus, setCommentStatus] = useState('')
   const [articleKeyword, setArticleKeyword] = useState('')
+  const [aiDraftForm, setAIDraftForm] = useState(emptyAIDraftForm)
+  const [aiGenerating, setAIGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>('split')
@@ -488,6 +514,68 @@ export default function AdminApp() {
     focusEditor()
   }
 
+  const findMatchingCategoryId = (name: string) => {
+    const normalized = name.trim().toLowerCase()
+    if (!normalized) return 0
+    return categories.find((item) => item.name.trim().toLowerCase() === normalized || item.slug.trim().toLowerCase() === normalized)?.id ?? 0
+  }
+
+  const findMatchingTagIds = (names: string[]) => {
+    const normalized = new Set(names.map((item) => item.trim().toLowerCase()).filter(Boolean))
+    return tags
+      .filter((item) => normalized.has(item.name.trim().toLowerCase()) || normalized.has(item.slug.trim().toLowerCase()))
+      .map((item) => item.id)
+  }
+
+  const generateAIDraft = async () => {
+    if (!safeToken) return
+    if (!aiDraftForm.topic.trim()) {
+      setError('请输入 AI 文章主题')
+      return
+    }
+
+    try {
+      setAIGenerating(true)
+      setError(null)
+
+      const payload: GenerateAIDraftRequest = {
+        topic: aiDraftForm.topic.trim(),
+        keywords: aiDraftForm.keywords
+          .split(/[,\n，、]/)
+          .map((item) => item.trim())
+          .filter(Boolean),
+        tone: aiDraftForm.tone,
+        category: aiDraftForm.category.trim(),
+      }
+
+      const draft = await fetchApi<GenerateAIDraftResponse>('/api/admin/ai/articles/generate', {
+        method: 'POST',
+        headers: authHeaders(safeToken),
+        body: JSON.stringify(payload),
+      })
+
+      const matchedCategoryID =
+        findMatchingCategoryId(draft.suggestedCategory || aiDraftForm.category) || articleForm.categoryId
+      const matchedTagIDs = findMatchingTagIds(draft.suggestedTags ?? [])
+
+      setArticleForm((prev) => ({
+        ...prev,
+        title: draft.title || prev.title,
+        slug: draft.slug || prev.slug,
+        summary: draft.summary || prev.summary,
+        content: draft.content || prev.content,
+        categoryId: matchedCategoryID,
+        tagIds: matchedTagIDs.length > 0 ? matchedTagIDs : prev.tagIds,
+      }))
+
+      focusEditor()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI 草稿生成失败')
+    } finally {
+      setAIGenerating(false)
+    }
+  }
+
   if (!token) {
     return (
       <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#d7f7e8,_#f6faf8_55%,_#edf4f2)] flex items-center justify-center px-4">
@@ -554,7 +642,7 @@ export default function AdminApp() {
                 ['comments', '评论管理', MessageSquare],
                 ['categories', '分类管理', FolderOpen],
                 ['tags', '标签管理', Tag],
-              ].map(([key, label, Icon]) => {
+              ].map(([key, label, Icon]: [TabKey, string, typeof BarChart3]) => {
                 const active = tab === key
                 const ItemIcon = Icon as typeof BarChart3
                 return (
@@ -582,7 +670,7 @@ export default function AdminApp() {
                     ['已发布文章', dashboard?.summary.publishedArticleCount ?? 0, FileText],
                     ['草稿文章', dashboard?.summary.draftArticleCount ?? 0, FileText],
                     ['已撤销评论', dashboard?.summary.revokedCommentCount ?? 0, MessageSquare],
-                  ].map(([label, value, Icon]) => {
+                  ].map(([label, value, Icon]: [string, number, typeof BarChart3]) => {
                     const ItemIcon = Icon as typeof BarChart3
                     return (
                       <div key={String(label)} className="rounded-3xl bg-white border border-emerald-100 p-5 shadow-sm">
@@ -637,6 +725,63 @@ export default function AdminApp() {
             {tab === 'articles' ? (
               <>
                 <Card title="文章编辑器" subtitle="支持新增、编辑、置顶、评论开关与标签绑定。">
+                  <div className="mb-5 rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                      <Sparkles size={14} />
+                      AI 草稿生成
+                    </div>
+                    <p className="mt-3 text-sm text-slate-600">
+                      输入主题、关键词和语气，系统会调用当前配置的大模型生成文章草稿，并自动回填到下方编辑器。
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <input
+                        className="rounded-2xl border border-slate-200 px-4 py-3 md:col-span-2"
+                        placeholder="主题，例如：Gin 鉴权中间件设计、Go 并发模式、AI Agent 实战"
+                        value={aiDraftForm.topic}
+                        onChange={(e) => setAIDraftForm((prev) => ({ ...prev, topic: e.target.value }))}
+                      />
+                      <input
+                        className="rounded-2xl border border-slate-200 px-4 py-3"
+                        placeholder="关键词，多个用逗号分隔"
+                        value={aiDraftForm.keywords}
+                        onChange={(e) => setAIDraftForm((prev) => ({ ...prev, keywords: e.target.value }))}
+                      />
+                      <input
+                        className="rounded-2xl border border-slate-200 px-4 py-3"
+                        placeholder="建议分类，例如：后端、前端、AI、数据库"
+                        value={aiDraftForm.category}
+                        onChange={(e) => setAIDraftForm((prev) => ({ ...prev, category: e.target.value }))}
+                      />
+                      <select
+                        className="rounded-2xl border border-slate-200 px-4 py-3"
+                        value={aiDraftForm.tone}
+                        onChange={(e) => setAIDraftForm((prev) => ({ ...prev, tone: e.target.value }))}
+                      >
+                        <option value="professional">专业分析</option>
+                        <option value="tutorial">教程讲解</option>
+                        <option value="practical">实战经验</option>
+                        <option value="news">日报速览</option>
+                      </select>
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          className="rounded-2xl bg-emerald-600 text-white px-5 py-3 font-bold inline-flex items-center gap-2 disabled:opacity-60"
+                          onClick={() => void generateAIDraft()}
+                          disabled={aiGenerating}
+                        >
+                          <Sparkles size={16} />
+                          {aiGenerating ? '生成中...' : '生成 AI 草稿'}
+                        </button>
+                        <button
+                          className="rounded-2xl border border-slate-200 px-5 py-3"
+                          onClick={() => setAIDraftForm(emptyAIDraftForm)}
+                        >
+                          清空提示
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <input className="rounded-2xl border border-slate-200 px-4 py-3" placeholder="标题" value={articleForm.title} onChange={(e) => setArticleForm((prev) => ({ ...prev, title: e.target.value }))} />
                     <input className="rounded-2xl border border-slate-200 px-4 py-3" placeholder="Slug" value={articleForm.slug} onChange={(e) => setArticleForm((prev) => ({ ...prev, slug: e.target.value }))} />
@@ -675,7 +820,7 @@ export default function AdminApp() {
                           ['edit', '仅编辑', PencilLine],
                           ['preview', '仅预览', Eye],
                           ['split', '分栏', Type],
-                        ].map(([mode, label, Icon]) => {
+                        ].map(([mode, label, Icon]: [EditorMode, string, typeof Eye]) => {
                           const ItemIcon = Icon as typeof Eye
                           const active = editorMode === mode
                           return (

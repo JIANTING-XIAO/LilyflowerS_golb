@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
 	Database DatabaseConfig `yaml:"database"`
+	AI       AIConfig       `yaml:"ai"`
 }
 
 type ServerConfig struct {
@@ -36,6 +37,16 @@ type DatabaseConfig struct {
 	MaxIdleConns int    `yaml:"maxIdleConns"`
 	MaxOpenConns int    `yaml:"maxOpenConns"`
 	AutoMigrate  bool   `yaml:"autoMigrate"`
+}
+
+type AIConfig struct {
+	Enabled        bool   `yaml:"enabled"`
+	BaseURL        string `yaml:"baseUrl"`
+	APIKey         string `yaml:"apiKey"`
+	Model          string `yaml:"model"`
+	WireAPI        string `yaml:"wireApi"`
+	TimeoutSeconds int    `yaml:"timeoutSeconds"`
+	SystemPrompt   string `yaml:"systemPrompt"`
 }
 
 func (d DatabaseConfig) DSN() string {
@@ -116,6 +127,15 @@ func defaultConfig() *Config {
 			MaxOpenConns: 20,
 			AutoMigrate:  true,
 		},
+		AI: AIConfig{
+			Enabled:        false,
+			BaseURL:        "",
+			APIKey:         "",
+			Model:          "",
+			WireAPI:        "chat.completions",
+			TimeoutSeconds: 60,
+			SystemPrompt:   "你是一名中文技术博客写作助手，请输出适合人工审核的 Markdown 草稿。",
+		},
 	}
 }
 
@@ -135,6 +155,14 @@ func applyEnvOverrides(cfg *Config) {
 	cfg.Database.MaxIdleConns = getEnvAsInt("LILY_DB_MAX_IDLE_CONNS", cfg.Database.MaxIdleConns)
 	cfg.Database.MaxOpenConns = getEnvAsInt("LILY_DB_MAX_OPEN_CONNS", cfg.Database.MaxOpenConns)
 	cfg.Database.AutoMigrate = getEnvAsBool("LILY_DB_AUTO_MIGRATE", cfg.Database.AutoMigrate)
+
+	cfg.AI.Enabled = getEnvAsBool("LILY_AI_ENABLED", cfg.AI.Enabled)
+	cfg.AI.BaseURL = getEnv("LILY_AI_BASE_URL", cfg.AI.BaseURL)
+	cfg.AI.APIKey = getEnv("LILY_AI_API_KEY", cfg.AI.APIKey)
+	cfg.AI.Model = getEnv("LILY_AI_MODEL", cfg.AI.Model)
+	cfg.AI.WireAPI = getEnv("LILY_AI_WIRE_API", cfg.AI.WireAPI)
+	cfg.AI.TimeoutSeconds = getEnvAsInt("LILY_AI_TIMEOUT_SECONDS", cfg.AI.TimeoutSeconds)
+	cfg.AI.SystemPrompt = getEnv("LILY_AI_SYSTEM_PROMPT", cfg.AI.SystemPrompt)
 }
 
 func getEnv(key, fallback string) string {

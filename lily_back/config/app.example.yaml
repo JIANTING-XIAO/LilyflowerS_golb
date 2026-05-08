@@ -15,3 +15,12 @@ database:
   maxIdleConns: 5
   maxOpenConns: 20
   autoMigrate: true
+
+ai:
+  enabled: false
+  baseUrl: "https://api.deepseek.com"
+  apiKey: "your_ai_api_key"
+  model: "deepseek-chat"
+  wireApi: "chat.completions"
+  timeoutSeconds: 60
+  systemPrompt: "你是一名中文技术博客写作助手，请输出适合人工审核的 Markdown 草稿。"
