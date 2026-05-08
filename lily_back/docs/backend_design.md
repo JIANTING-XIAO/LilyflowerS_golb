@@ -2,34 +2,36 @@
 
 ## 1. 设计目标
 
-结合现有前端代码 [App.tsx](D:/gostudy/lily_blog/lily_front/src/App.tsx)，博客后端需要支持以下核心页面和能力：
+结合当前前端实现 [App.tsx](D:/gostudy/lily_blog/lily_front/src/App.tsx)，后端需要先稳定支撑以下页面与能力：
 
 - 首页文章列表
 - 文章详情页
 - 归档页
 - 关于页
-- 侧边栏信息展示
-- 公告、统计、标签、日历等扩展模块
-- 评论系统
+- 分类与标签列表
+- 站点统计信息
+- 评论查询与评论提交
+- 后台文章、分类、标签、评论管理
 
-后端技术栈要求：
+当前项目后端技术栈为：
 
 - Go
 - Gin
 - GORM
 - MySQL
 
-本设计目标是先完成一套适合当前前端接入的初版后端方案，优先保证：
+本设计文档的目标是梳理一套适合当前项目的初版后端方案，优先保证：
 
 - 数据模型清晰
 - API 结构稳定
-- 分层合理，便于后续扩展后台管理
+- 分层职责明确
+- 便于后续扩展后台管理与更多内容模块
 
 ---
 
 ## 2. 前端数据需求分析
 
-从当前前端 `Article` 结构可以抽取出文章所需核心字段：
+根据现有前端页面，文章相关数据至少需要包含以下字段：
 
 - `id`
 - `title`
@@ -43,16 +45,16 @@
 - `sticky`
 - `author`
 
-这说明后端至少需要覆盖以下业务实体：
+这意味着后端不能只依赖单张文章表，还需要配套的业务实体：
 
-- 用户/作者
+- 用户 / 作者
 - 文章
 - 分类
 - 标签
 - 评论
 - 站点配置
 
-因此不建议只用一张文章表硬撑，应该至少拆分成文章主表、分类表、标签表、用户表，以及关联表。
+为了避免后续字段持续堆积在单表中，推荐按“主实体 + 关联关系”的方式设计数据库。
 
 ---
 
@@ -60,7 +62,7 @@
 
 ### 3.1 users 表
 
-用于保存管理员和作者信息。
+用于保存管理员与作者信息。
 
 ```sql
 CREATE TABLE users (
@@ -74,15 +76,16 @@ CREATE TABLE users (
   role VARCHAR(32) NOT NULL DEFAULT 'author',
   status TINYINT NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
 用途：
 
-- 后台登录
-- 文章作者展示
-- 关于页作者资料
+- 后台登录认证
+- 文章作者信息展示
+- 关于页作者资料展示
 
 ### 3.2 categories 表
 
@@ -96,7 +99,8 @@ CREATE TABLE categories (
   description VARCHAR(255) DEFAULT NULL,
   sort INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
@@ -104,7 +108,7 @@ CREATE TABLE categories (
 
 - 首页展示文章分类
 - 分类筛选文章
-- 归档页辅助分类
+- 为归档、侧栏等页面提供聚合维度
 
 ### 3.3 tags 表
 
@@ -116,19 +120,20 @@ CREATE TABLE tags (
   name VARCHAR(64) NOT NULL UNIQUE,
   slug VARCHAR(64) NOT NULL UNIQUE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
 用途：
 
-- 标签列表
-- 文章标签展示
-- 标签检索文章
+- 标签列表展示
+- 文章标签渲染
+- 标签维度检索
 
 ### 3.4 articles 表
 
-文章主表，是最核心的数据表。
+文章主表，是博客最核心的数据表。
 
 ```sql
 CREATE TABLE articles (
@@ -149,9 +154,7 @@ CREATE TABLE articles (
   published_at DATETIME DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  deleted_at DATETIME DEFAULT NULL,
-  CONSTRAINT fk_articles_author FOREIGN KEY (author_id) REFERENCES users(id),
-  CONSTRAINT fk_articles_category FOREIGN KEY (category_id) REFERENCES categories(id)
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
@@ -160,13 +163,13 @@ CREATE TABLE articles (
 - `summary` 对应前端文章摘要 `excerpt`
 - `content` 对应文章正文
 - `cover_image` 对应文章封面图
-- `is_sticky` 对应是否置顶
-- `word_count` 对应字数
+- `is_sticky` 表示是否置顶
+- `word_count` 用于显示阅读字数
 - `status` 建议支持 `draft`、`published`、`private`
 
 ### 3.5 article_tags 表
 
-用于处理文章和标签的多对多关系。
+用于维护文章与标签的多对多关系。
 
 ```sql
 CREATE TABLE article_tags (
@@ -180,7 +183,7 @@ CREATE TABLE article_tags (
 
 ### 3.6 comments 表
 
-用于保存评论和回复评论。
+用于保存评论与回复评论。
 
 ```sql
 CREATE TABLE comments (
@@ -195,18 +198,18 @@ CREATE TABLE comments (
   status VARCHAR(32) NOT NULL DEFAULT 'pending',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_comments_article FOREIGN KEY (article_id) REFERENCES articles(id)
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
-说明：
+字段建议：
 
-- `parent_id` 用于支持评论回复
-- `status` 建议支持 `pending`、`approved`、`rejected`
+- `parent_id = 0` 表示一级评论
+- `status` 可用于待审核、已通过、已拒绝
 
 ### 3.7 site_configs 表
 
-用于保存站点基础配置、公告、关于页内容、社交链接等内容。
+用于保存站点配置。
 
 ```sql
 CREATE TABLE site_configs (
@@ -215,24 +218,21 @@ CREATE TABLE site_configs (
   config_value TEXT NOT NULL,
   description VARCHAR(255) DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
-建议保存内容：
+用途：
 
-- `site_name`
-- `site_subtitle`
-- `site_notice`
-- `about_content`
-- `github_url`
-- `bilibili_url`
-- `wechat_qr`
-- `qq_url`
+- 关于页内容
+- 站点公告
+- 页脚信息
+- 统计开关或展示文案
 
 ### 3.8 links 表
 
-如果后续要支持友情链接，可以增加该表。
+用于保存友情链接等扩展展示数据。
 
 ```sql
 CREATE TABLE links (
@@ -244,255 +244,154 @@ CREATE TABLE links (
   sort INT NOT NULL DEFAULT 0,
   status TINYINT NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted_at DATETIME DEFAULT NULL
 );
 ```
 
 ---
 
-## 4. 数据库关系设计
+## 4. 当前项目落地情况
 
-核心关系如下：
+目前数据库初始化脚本 [init.sql](D:/gostudy/lily_blog/lily_back/migrations/init.sql) 已经覆盖了本文档中的核心表结构：
 
-- 一个用户可以发布多篇文章
-- 一个分类下可以有多篇文章
-- 一篇文章可以拥有多个标签
-- 一篇文章可以拥有多条评论
+- `users`
+- `categories`
+- `tags`
+- `articles`
+- `article_tags`
+- `comments`
+- `site_configs`
+- `links`
 
-关系示意：
-
-```text
-users
-  1 -> n articles
-
-categories
-  1 -> n articles
-
-articles
-  n -> n tags
-  1 -> n comments
-```
-
-可以进一步理解为：
-
-```text
-作者
-  -> 文章
-    -> 分类
-    -> 标签
-    -> 评论
-```
+这说明设计与现有代码是基本一致的，后续文档维护应以迁移脚本和代码模型为准。
 
 ---
 
-## 5. 前端字段与数据库字段映射
+## 5. 代码分层设计
 
-当前前端 `Article` 字段可以映射为：
-
-- `id` <- `articles.id`
-- `title` <- `articles.title`
-- `date` <- `articles.published_at`
-- `category` <- `categories.name`
-- `words` <- `articles.word_count`
-- `excerpt` <- `articles.summary`
-- `content` <- `articles.content`
-- `tags` <- `tags.name[]`
-- `image` <- `articles.cover_image`
-- `sticky` <- `articles.is_sticky`
-- `author.name` <- `users.nickname`
-- `author.avatar` <- `users.avatar`
-- `author.bio` <- `users.bio`
-
-这样前端后续从 API 获取数据时，改动会比较平滑。
-
----
-
-## 6. 后端架构设计
-
-推荐使用标准分层架构，避免把路由、业务、数据库访问全部堆在一起。
-
-建议目录结构：
+当前后端分层可以概括为：
 
 ```text
-lily_back/
-  main.go
-  internal/
-    config/
-    handler/
-    service/
-    repository/
-    model/
-    dto/
-    middleware/
-    router/
-  tools/
-    jwt/
-    response/
-    logger/
-    utils/
-  migrations/
-  docs/
+router -> handler -> service -> repository -> model -> database
 ```
 
-### 6.1 各层职责
+各层职责建议如下：
 
-#### handler 层
+- `router`
+  - 注册路由、中间件、静态资源
+- `handler`
+  - 处理 HTTP 请求与响应
+  - 参数绑定、参数校验、状态码返回
+- `service`
+  - 承载业务逻辑
+  - 组装多个 repository 的结果
+- `repository`
+  - 负责数据库查询与持久化
+- `model`
+  - 数据表结构映射
+- `dto`
+  - 面向前端的输出结构，避免直接暴露数据库模型
 
-负责：
+这种设计的优势：
 
-- 接收 HTTP 请求
-- 参数绑定与校验
-- 调用 service
-- 输出 JSON 响应
-
-示例职责：
-
-- `GET /api/articles`
-- `GET /api/articles/:id`
-- `GET /api/archive`
-- `POST /api/articles/:id/comments`
-
-不建议在这一层直接写复杂业务逻辑。
-
-#### service 层
-
-负责业务编排。
-
-例如：
-
-- 查询首页文章列表并组装分类、标签、作者信息
-- 文章详情访问时更新浏览量
-- 关于页聚合站点配置和作者资料
-
-#### repository 层
-
-负责数据库访问，封装 GORM 查询逻辑。
-
-例如：
-
-- `FindPublishedArticles`
-- `GetArticleDetailByID`
-- `ListTags`
-- `CreateComment`
-
-#### model 层
-
-负责定义 GORM 模型，映射数据库表结构。
-
-#### dto 层
-
-负责定义 API 输入输出结构，不建议直接把数据库模型作为前端返回值。
-
-例如文章列表 DTO：
-
-```go
-type ArticleListItem struct {
-    ID          uint64   `json:"id"`
-    Title       string   `json:"title"`
-    Summary     string   `json:"summary"`
-    CoverImage  string   `json:"coverImage"`
-    Category    string   `json:"category"`
-    Tags        []string `json:"tags"`
-    AuthorName  string   `json:"authorName"`
-    WordCount   int      `json:"wordCount"`
-    PublishedAt string   `json:"publishedAt"`
-    IsSticky    bool     `json:"isSticky"`
-}
-```
-
-这样可以避免数据库结构变化直接影响前端接口。
-
-#### tools 目录
-
-负责放置可复用的通用能力封装，不直接承载业务逻辑。
-
-建议包括：
-
-- `tools/jwt`
-- `tools/response`
-- `tools/logger`
-- `tools/utils`
-
-其中像 JWT 生成、解析、鉴权辅助这类内容，都统一放在 `tools` 目录下管理。
+- 便于测试
+- 便于替换实现
+- 代码职责更清晰
 
 ---
 
-## 7. API 模块设计
+## 6. 当前路由设计
 
-建议先划分为前台 API 和后台管理 API。
+根据 [router.go](D:/gostudy/lily_blog/lily_back/internal/router/router.go)，项目当前已实现的主要路由如下。
 
-### 7.1 前台 API
+### 6.1 公共接口
 
-用于当前 React 博客页面渲染。
-
+- `GET /health`
 - `GET /api/site`
-  - 获取站点基础信息、公告、社交链接
-- `GET /api/articles`
-  - 获取首页文章分页列表
-- `GET /api/articles/:id`
-  - 获取文章详情
-- `GET /api/articles/archive`
-  - 获取归档列表
-- `GET /api/categories`
-  - 获取分类列表
-- `GET /api/tags`
-  - 获取标签列表
 - `GET /api/about`
-  - 获取关于页内容
+- `GET /api/tags`
+- `GET /api/categories`
 - `GET /api/stats`
-  - 获取站点统计信息
-- `GET /api/calendar`
-  - 获取某月文章发布日期分布
+- `GET /api/articles`
+- `GET /api/articles/archive`
+- `GET /api/articles/calendar`
+- `GET /api/articles/:id`
 - `GET /api/articles/:id/comments`
-  - 获取评论列表
 - `POST /api/articles/:id/comments`
-  - 提交评论
-
-### 7.2 后台管理 API
-
-用于未来管理后台。
-
 - `POST /api/admin/login`
+
+### 6.2 后台接口
+
+- `GET /api/admin/dashboard`
 - `GET /api/admin/articles`
 - `POST /api/admin/articles`
 - `PUT /api/admin/articles/:id`
 - `DELETE /api/admin/articles/:id`
 - `GET /api/admin/comments`
 - `PUT /api/admin/comments/:id/review`
-- `GET /api/admin/site/config`
-- `PUT /api/admin/site/config`
+- `GET /api/admin/categories`
+- `POST /api/admin/categories`
+- `PUT /api/admin/categories/:id`
+- `DELETE /api/admin/categories/:id`
+- `GET /api/admin/tags`
+- `POST /api/admin/tags`
+- `PUT /api/admin/tags/:id`
+- `DELETE /api/admin/tags/:id`
 
 ---
 
-## 8. 查询与索引设计建议
+## 7. API 设计建议
 
-为了保证查询性能，建议至少添加以下索引：
+### 7.1 前台只读 API
 
-- `articles.slug` 唯一索引
-- `articles.status` 普通索引
-- `articles.category_id` 普通索引
-- `articles.author_id` 普通索引
-- `articles.published_at` 普通索引
-- `articles.is_sticky` 普通索引
-- `comments.article_id` 普通索引
-- `comments.parent_id` 普通索引
-- `tags.slug` 唯一索引
-- `categories.slug` 唯一索引
+前台接口建议保持“展示优先、字段稳定、返回结构清晰”。
+
+- 文章列表接口返回摘要信息即可，不必返回全文
+- 文章详情接口再返回完整 `content`
+- 分类、标签、归档接口可以提供聚合统计字段
+- 评论列表建议返回树状结构或显式的父子关系
+
+### 7.2 后台管理 API
+
+后台接口建议优先保证：
+
+- 登录后访问控制
+- 输入校验
+- 明确的错误码和错误信息
+- 软删除而不是物理删除
+
+---
+
+## 8. 索引与查询建议
+
+为了保证常见列表页和详情页的查询性能，建议至少保留以下索引：
+
+- `articles.slug`
+- `articles.status`
+- `articles.author_id`
+- `articles.category_id`
+- `articles.is_sticky`
+- `articles.published_at`
+- `comments.article_id`
+- `comments.parent_id`
+- `categories.slug`
+- `tags.slug`
 
 补充建议：
 
-- 列表查询不要直接读取整段 `content`
-- 首页文章列表优先查 `summary`
-- 详情页再查完整正文
+- 列表查询不要直接读取完整 `content`
+- 首页列表优先返回 `summary`
+- 详情页再按需查询全文
 
 ---
 
-## 9. 请求链路设计
+## 9. 请求链路示意
 
-建议整体请求链路如下：
+整体请求链路可表示为：
 
 ```text
-React 前端
+React Frontend
 -> Gin Router
 -> Handler
 -> Service
@@ -501,26 +400,25 @@ React 前端
 -> MySQL
 ```
 
-以首页文章分页接口为例：
+以文章分页接口为例：
 
 ```text
 GET /api/articles?page=1&pageSize=3
 -> handler 解析分页参数
--> service 调用 repository 查询已发布文章
--> repository 使用 GORM 联表 categories/users，并预加载 tags
--> service 转换为 dto
+-> service 组织筛选条件
+-> repository 查询已发布文章
+-> repository 关联 categories / users / tags
+-> service 转换为 DTO
 -> handler 返回 JSON
 ```
 
 ---
 
-## 10. 阶段性开发建议
-
-为了尽快让前端跑通，建议分 3 个阶段实施。
+## 10. 分阶段开发建议
 
 ### 第一阶段
 
-先实现支撑当前页面渲染的接口：
+先保证前台展示接口可用：
 
 - `site`
 - `article list`
@@ -531,7 +429,7 @@ GET /api/articles?page=1&pageSize=3
 
 ### 第二阶段
 
-补充互动和统计能力：
+补齐互动与统计能力：
 
 - `comment list/create`
 - `stats`
@@ -539,7 +437,7 @@ GET /api/articles?page=1&pageSize=3
 
 ### 第三阶段
 
-实现后台管理：
+完善后台管理：
 
 - 登录认证
 - 文章管理
@@ -551,25 +449,26 @@ GET /api/articles?page=1&pageSize=3
 
 ## 11. 初版方案结论
 
-如果目标是和当前前端顺利对接，推荐的初版后端方案为：
+如果目标是与当前前端稳定对接，推荐的初版后端方案如下：
 
 - 核心表：`users`、`articles`、`categories`、`tags`、`article_tags`、`comments`、`site_configs`
 - 可选扩展表：`links`
-- 后端分层：`handler + service + repository + model + dto`
-- 先做前台只读 API，再逐步扩展后台管理
-- 列表与详情使用不同 DTO，避免直接暴露 GORM Model
+- 后端分层：`router + handler + service + repository + model + dto`
+- 先完成前台只读 API，再逐步补全后台管理能力
+- 列表页与详情页使用不同 DTO，避免直接暴露 GORM Model
 
-这套设计可以保证：
+这套方案能够兼顾：
 
-- 能较好支撑当前前端页面
-- 便于后续扩展后台管理系统
-- 数据库结构和后端代码职责较清晰
+- 当前页面渲染需求
+- 后续后台管理扩展
+- 数据结构与代码职责的可维护性
 
 ---
 
 ## 12. 下一步建议
 
-可以基于这份设计继续推进下面两项工作：
+可以基于这份设计继续推进以下工作：
 
-1. 输出完整 MySQL 初始化建表 SQL
-2. 按该架构搭建 `Go + Gin + GORM + MySQL` 后端项目骨架
+1. 持续校正文档，使其与 [init.sql](D:/gostudy/lily_blog/lily_back/migrations/init.sql) 和代码实现保持一致
+2. 为 `service` 和 `handler` 层补充单元测试
+3. 在新增数据表或接口时同步更新本文档

@@ -29,7 +29,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 
-type View = 'home' | 'detail' | 'archive' | 'about' | 'category' | 'tag' | 'search' | 'admin';
+type View = 'home' | 'detail' | 'archive' | 'about' | 'category' | 'tag' | 'search';
 
 type ApiEnvelope<T> = {
   code: number;
@@ -166,61 +166,6 @@ type CommentItem = {
   content: string;
   status: string;
   createdAt: string;
-};
-
-type LoginResponse = {
-  token: string;
-  user: {
-    id: number;
-    username: string;
-    nickname: string;
-    role: string;
-  };
-};
-
-type AdminArticleTag = {
-  id: number;
-  name: string;
-  slug: string;
-};
-
-type AdminArticleItem = {
-  id: number;
-  title: string;
-  slug: string;
-  summary: string;
-  content: string;
-  coverImage?: string;
-  categoryId: number;
-  category: string;
-  tags: AdminArticleTag[];
-  status: string;
-  isSticky: boolean;
-  allowComment: boolean;
-  wordCount: number;
-  publishedAt: string;
-};
-
-type AdminArticleListResponse = {
-  list: AdminArticleItem[];
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-};
-
-type SaveArticleRequest = {
-  title: string;
-  slug: string;
-  summary: string;
-  content: string;
-  coverImage: string;
-  categoryId: number;
-  tagIds: number[];
-  status: string;
-  isSticky: boolean;
-  allowComment: boolean;
-  publishedAt: string;
 };
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8080';
@@ -573,7 +518,7 @@ const ArticleDetailView = ({
 }) => (
   <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="card p-8 md:p-12">
     <button onClick={onBack} className="mb-8 flex items-center gap-2 text-sm font-bold text-accent-green hover:translate-x-[-4px] transition-transform">
-      <ChevronLeft size={16} /> 杩斿洖鍒楄〃
+      <ChevronLeft size={16} /> 返回
     </button>
 
     <header className="mb-10">
@@ -637,17 +582,17 @@ const ArticleDetailView = ({
           <textarea
             value={commentForm.content}
             onChange={(event) => onCommentFormChange('content', event.target.value)}
-            placeholder="鍐欎笅浣犵殑鎯虫硶..."
+            placeholder="留下你的评论！"
             className="w-full h-36 bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent-green/20 focus:bg-white transition-all resize-none"
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input value={commentForm.nickname} onChange={(event) => onCommentFormChange('nickname', event.target.value)} placeholder="鏄电О" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-            <input value={commentForm.email} onChange={(event) => onCommentFormChange('email', event.target.value)} placeholder="閭" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-            <input value={commentForm.website} onChange={(event) => onCommentFormChange('website', event.target.value)} placeholder="缃戠珯锛堝彲閫夛級" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
+            <input value={commentForm.nickname} onChange={(event) => onCommentFormChange('nickname', event.target.value)} placeholder="nickname" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
+            <input value={commentForm.email} onChange={(event) => onCommentFormChange('email', event.target.value)} placeholder="邮箱" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
+            <input value={commentForm.website} onChange={(event) => onCommentFormChange('website', event.target.value)} placeholder="website" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
           </div>
           <div className="flex justify-end">
             <button onClick={onCommentSubmit} className="px-5 py-2.5 bg-accent-green text-white rounded-xl text-sm font-bold hover:opacity-90 transition-all flex items-center gap-2">
-              <Send size={15} /> 鍙戦€佽瘎璁?            </button>
+              <Send size={15} /> 点击留言            </button>
           </div>
         </div>
       ) : null}
@@ -898,131 +843,6 @@ const SectionTitle = ({ title, subtitle }: { title: string; subtitle?: string })
   </div>
 );
 
-const AdminPanel = ({
-  token,
-  loginForm,
-  onLoginChange,
-  onLoginSubmit,
-  adminArticles,
-  adminCategories,
-  adminTags,
-  articleForm,
-  onArticleFormChange,
-  onArticleTagToggle,
-  onArticleSubmit,
-  onArticleEdit,
-  onArticleDelete,
-  onLogout,
-}: {
-  token: string | null;
-  loginForm: { username: string; password: string };
-  onLoginChange: (field: 'username' | 'password', value: string) => void;
-  onLoginSubmit: () => void;
-  adminArticles: AdminArticleItem[];
-  adminCategories: CategoryItem[];
-  adminTags: TagItem[];
-  articleForm: SaveArticleRequest & { id?: number };
-  onArticleFormChange: (field: keyof SaveArticleRequest, value: string | boolean | number) => void;
-  onArticleTagToggle: (tagId: number) => void;
-  onArticleSubmit: () => void;
-  onArticleEdit: (article: AdminArticleItem) => void;
-  onArticleDelete: (id: number) => void;
-  onLogout: () => void;
-}) => {
-  if (!token) {
-    return (
-      <div className="card p-8 md:p-12 space-y-6">
-        <SectionTitle title="后台登录" subtitle="默认账号可以使用 admin / admin123 进行测试。" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input value={loginForm.username} onChange={(event) => onLoginChange('username', event.target.value)} placeholder="用户名" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-          <input type="password" value={loginForm.password} onChange={(event) => onLoginChange('password', event.target.value)} placeholder="瀵嗙爜" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-        </div>
-        <button onClick={onLoginSubmit} className="px-5 py-2.5 bg-accent-green text-white rounded-xl text-sm font-bold hover:opacity-90 transition-all">
-          登录
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="card p-8 md:p-12 space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <SectionTitle title="文章管理" subtitle="创建、编辑和删除博客文章。" />
-          <button onClick={onLogout} className="px-4 py-2 rounded-xl border border-gray-200 text-sm hover:bg-gray-50">
-            退出登录
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input value={articleForm.title} onChange={(event) => onArticleFormChange('title', event.target.value)} placeholder="文章标题" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-          <input value={articleForm.slug} onChange={(event) => onArticleFormChange('slug', event.target.value)} placeholder="Slug" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-          <input value={articleForm.coverImage} onChange={(event) => onArticleFormChange('coverImage', event.target.value)} placeholder="封面图 URL" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-          <input value={articleForm.publishedAt} onChange={(event) => onArticleFormChange('publishedAt', event.target.value)} placeholder="发布时间，例如 2026-05-06" className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none" />
-        </div>
-
-        <textarea value={articleForm.summary} onChange={(event) => onArticleFormChange('summary', event.target.value)} placeholder="鎽樿" className="w-full h-24 bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm focus:outline-none resize-none" />
-        <textarea value={articleForm.content} onChange={(event) => onArticleFormChange('content', event.target.value)} placeholder="正文，支持 Markdown" className="w-full h-56 bg-gray-50 border border-gray-100 rounded-2xl p-4 text-sm focus:outline-none resize-none" />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <select value={articleForm.categoryId} onChange={(event) => onArticleFormChange('categoryId', Number(event.target.value))} className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none">
-            <option value={0}>閫夋嫨鍒嗙被</option>
-            {adminCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-          <select value={articleForm.status} onChange={(event) => onArticleFormChange('status', event.target.value)} className="w-full py-3 px-4 text-sm bg-gray-50 border border-gray-100 rounded-xl focus:outline-none">
-            <option value="draft">draft</option>
-            <option value="published">published</option>
-            <option value="private">private</option>
-          </select>
-          <div className="flex items-center gap-4 px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={articleForm.isSticky} onChange={(event) => onArticleFormChange('isSticky', event.target.checked)} />
-              缃《
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={articleForm.allowComment} onChange={(event) => onArticleFormChange('allowComment', event.target.checked)} />
-              璇勮
-            </label>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {adminTags.map((tag) => {
-            const active = articleForm.tagIds.includes(tag.id);
-            return (
-              <button key={tag.id} onClick={() => onArticleTagToggle(tag.id)} className={`px-3 py-1 rounded-lg text-xs transition-colors ${active ? 'bg-accent-green text-white' : 'bg-accent-light text-accent-green'}`}>
-                {tag.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <button onClick={onArticleSubmit} className="px-5 py-2.5 bg-accent-green text-white rounded-xl text-sm font-bold hover:opacity-90 transition-all">
-          {articleForm.id ? '鏇存柊鏂囩珷' : '鍒涘缓鏂囩珷'}
-        </button>
-      </div>
-
-      <div className="card p-8 md:p-12">
-        <SectionTitle title="文章列表" subtitle="点击编辑或删除现有文章。" />
-        <div className="space-y-4">
-          {adminArticles.map((article) => (
-            <div key={article.id} className="border border-gray-100 rounded-xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <p className="font-bold text-gray-800">{article.title}</p>
-                <p className="text-xs text-gray-400 mt-1">{article.category} · {article.status} · {article.publishedAt || '未发布'}</p>
-              </div>
-              <div className="flex gap-2">
-                <button onClick={() => onArticleEdit(article)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm hover:bg-gray-50">编辑</button>
-                <button onClick={() => onArticleDelete(article.id)} className="px-4 py-2 rounded-xl border border-red-200 text-sm text-red-500 hover:bg-red-50">删除</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 export default function App() {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [view, setView] = useState<View>('home');
@@ -1042,23 +862,6 @@ export default function App() {
   const [commentForm, setCommentForm] = useState({ nickname: '', email: '', website: '', content: '' });
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [adminToken, setAdminToken] = useState<string | null>(() => localStorage.getItem('lily_admin_token'));
-  const [loginForm, setLoginForm] = useState({ username: 'admin', password: 'admin123' });
-  const [adminArticles, setAdminArticles] = useState<AdminArticleItem[]>([]);
-  const [adminForm, setAdminForm] = useState<SaveArticleRequest & { id?: number }>({
-    title: '',
-    slug: '',
-    summary: '',
-    content: '',
-    coverImage: '',
-    categoryId: 0,
-    tagIds: [],
-    status: 'draft',
-    isSticky: false,
-    allowComment: true,
-    publishedAt: '',
-  });
 
   useEffect(() => {
     const handleScroll = () => setShowScrollTop(window.scrollY > 400);
@@ -1124,31 +927,6 @@ export default function App() {
     };
     void loadCalendar();
   }, [currentMonth]);
-
-  useEffect(() => {
-    if (!adminToken || view !== 'admin') {
-      setAdminArticles([]);
-      return;
-    }
-
-    const loadAdminArticles = async () => {
-      try {
-        const data = await fetchApi<AdminArticleListResponse>('/api/admin/articles?page=1&pageSize=50', {
-          headers: authHeaders(adminToken),
-        });
-        setAdminArticles(data.list);
-      } catch (err) {
-        if (err instanceof Error && err.message.includes('401')) {
-          localStorage.removeItem('lily_admin_token');
-          setAdminToken(null);
-          setAdminArticles([]);
-          return;
-        }
-        setError(err instanceof Error ? err.message : '后台文章加载失败');
-      }
-    };
-    void loadAdminArticles();
-  }, [adminToken, view]);
 
   const resetFilters = () => {
     setSelectedCategory(null);
@@ -1234,88 +1012,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const loginAdmin = async () => {
-    try {
-      const data = await fetchApi<LoginResponse>('/api/admin/login', {
-        method: 'POST',
-        headers: authHeaders(null),
-        body: JSON.stringify(loginForm),
-      });
-      localStorage.setItem('lily_admin_token', data.token);
-      setAdminToken(data.token);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '登录失败');
-    }
-  };
-
-  const logoutAdmin = () => {
-    localStorage.removeItem('lily_admin_token');
-    setAdminToken(null);
-  };
-
-  const submitAdminArticle = async () => {
-    try {
-      const method = adminForm.id ? 'PUT' : 'POST';
-      const path = adminForm.id ? `/api/admin/articles/${adminForm.id}` : '/api/admin/articles';
-      await fetchApi<AdminArticleItem>(path, {
-        method,
-        headers: authHeaders(adminToken),
-        body: JSON.stringify(adminForm),
-      });
-
-      const data = await fetchApi<AdminArticleListResponse>('/api/admin/articles?page=1&pageSize=50', {
-        headers: authHeaders(adminToken),
-      });
-      setAdminArticles(data.list);
-      setAdminForm({
-        title: '',
-        slug: '',
-        summary: '',
-        content: '',
-        coverImage: '',
-        categoryId: 0,
-        tagIds: [],
-        status: 'draft',
-        isSticky: false,
-        allowComment: true,
-        publishedAt: '',
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '文章保存失败');
-    }
-  };
-
-  const editAdminArticle = (article: AdminArticleItem) => {
-    setAdminForm({
-      id: article.id,
-      title: article.title,
-      slug: article.slug,
-      summary: article.summary,
-      content: article.content,
-      coverImage: article.coverImage || '',
-      categoryId: article.categoryId,
-      tagIds: article.tags.map((tag) => tag.id),
-      status: article.status,
-      isSticky: article.isSticky,
-      allowComment: article.allowComment,
-      publishedAt: article.publishedAt,
-    });
-    setView('admin');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const deleteAdminArticle = async (id: number) => {
-    try {
-      await fetchApi<{ deleted: boolean }>(`/api/admin/articles/${id}`, {
-        method: 'DELETE',
-        headers: authHeaders(adminToken),
-      });
-      setAdminArticles((prev) => prev.filter((item) => item.id !== id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '文章删除失败');
-    }
-  };
-
   const pageTitle = (() => {
     if (view === 'category' && selectedCategory) {
       return {
@@ -1360,45 +1056,43 @@ export default function App() {
 
       {view === 'home' || view === 'category' || view === 'tag' || view === 'search' ? <Hero /> : null}
 
-      <main className={`max-w-7xl mx-auto px-4 relative z-20 pb-20 ${view === 'detail' || view === 'archive' || view === 'about' || view === 'admin' ? 'pt-12' : '-mt-10'}`}>
+      <main className={`max-w-7xl mx-auto px-4 relative z-20 pb-20 ${view === 'detail' || view === 'archive' || view === 'about' ? 'pt-12' : '-mt-10'}`}>
         {error ? <div className="mb-6 card p-4 text-sm text-red-500">{error}</div> : null}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          {view !== 'admin' ? (
-            <aside className="md:col-span-3 space-y-6">
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-                <ProfileCard site={STATIC_SITE} />
-              </motion.div>
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
-                <AnnouncementCard notice={STATIC_SITE.notice} />
-              </motion.div>
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
-                <CategoriesCard
-                  categories={categories}
-                  onSelect={(category) => {
-                    setSelectedCategory(category);
-                    setSelectedTag(null);
-                    setSearchQuery('');
-                    setCurrentPage(1);
-                    setView('category');
-                  }}
-                />
-              </motion.div>
-              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
-                <TagsCard
-                  tags={tags}
-                  onSelect={(tag) => {
-                    setSelectedTag(tag);
-                    setSelectedCategory(null);
-                    setSearchQuery('');
-                    setCurrentPage(1);
-                    setView('tag');
-                  }}
-                />
-              </motion.div>
-            </aside>
-          ) : null}
+          <aside className="md:col-span-3 space-y-6">
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+              <ProfileCard site={STATIC_SITE} />
+            </motion.div>
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
+              <AnnouncementCard notice={STATIC_SITE.notice} />
+            </motion.div>
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
+              <CategoriesCard
+                categories={categories}
+                onSelect={(category) => {
+                  setSelectedCategory(category);
+                  setSelectedTag(null);
+                  setSearchQuery('');
+                  setCurrentPage(1);
+                  setView('category');
+                }}
+              />
+            </motion.div>
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
+              <TagsCard
+                tags={tags}
+                onSelect={(tag) => {
+                  setSelectedTag(tag);
+                  setSelectedCategory(null);
+                  setSearchQuery('');
+                  setCurrentPage(1);
+                  setView('tag');
+                }}
+              />
+            </motion.div>
+          </aside>
 
-          <div className={view === 'admin' ? 'md:col-span-12' : view === 'detail' || view === 'archive' || view === 'about' ? 'md:col-span-9' : 'md:col-span-6'}>
+          <div className={view === 'detail' || view === 'archive' || view === 'about' ? 'md:col-span-9' : 'md:col-span-6'}>
             {view === 'detail' ? (
               loadingDetail || !selectedArticle ? (
                 <LoadingCard title="文章详情加载中..." />
@@ -1418,28 +1112,6 @@ export default function App() {
               <ArchiveView articles={archiveList} onArticleClick={(id) => void navigateToDetail(id)} />
             ) : view === 'about' ? (
               <AboutView about={STATIC_ABOUT} />
-            ) : view === 'admin' ? (
-              <AdminPanel
-                token={adminToken}
-                loginForm={loginForm}
-                onLoginChange={(field, value) => setLoginForm((prev) => ({ ...prev, [field]: value }))}
-                onLoginSubmit={() => void loginAdmin()}
-                adminArticles={adminArticles}
-                adminCategories={categories}
-                adminTags={tags}
-                articleForm={adminForm}
-                onArticleFormChange={(field, value) => setAdminForm((prev) => ({ ...prev, [field]: value }))}
-                onArticleTagToggle={(tagId) =>
-                  setAdminForm((prev) => ({
-                    ...prev,
-                    tagIds: prev.tagIds.includes(tagId) ? prev.tagIds.filter((id) => id !== tagId) : [...prev.tagIds, tagId],
-                  }))
-                }
-                onArticleSubmit={() => void submitAdminArticle()}
-                onArticleEdit={editAdminArticle}
-                onArticleDelete={(id) => void deleteAdminArticle(id)}
-                onLogout={logoutAdmin}
-              />
             ) : (
               <div className="space-y-6">
                 <div className="card p-6">
